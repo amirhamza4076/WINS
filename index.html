@@ -49,7 +49,7 @@ body.is-open #flat { pointer-events: auto; }
    In the gutter: the ribbon's right half here, its left half on the back of the cover leaf. */
 #tailPlain { background-image: var(--plain); clip-path: inset(var(--pb) 0 0 0); pointer-events: none;
   opacity: 0; }
-#tailOpen { background-image: var(--open); clip-path: inset(var(--pb) 0 0 0); pointer-events: none;
+#tailOpen { background-image: var(--plain); clip-path: inset(var(--pb) 0 0 0); pointer-events: none;
   opacity: var(--tail, 0); }
 /* The tail pokes out below the book on every spread; a click on it turns to the latest page. */
 #flat > #tailHit { inset: auto; left: 48.4%; top: 86.6%; width: 6.4%; height: 12.8%; z-index: 7; cursor: pointer; pointer-events: none; }
@@ -289,7 +289,10 @@ body.greeting #hint { display: none; }
 }
 
 .pen { margin-top: calc(var(--u) * 1.2); color: var(--red); cursor: pointer; }
+#ribR, #tailShut, #tailHit, #tRib, #back::before, #back::after { display: none !important; }
 .pen:hover { text-decoration: underline; }
+#flat [tabindex]:focus-visible, #look :focus-visible, #zBar button:focus-visible { outline: 2px solid #9c2f28; outline-offset: 2px; }
+.slot:focus-within .add { opacity: 1; }
 .stamp, .stamp.tan, .stamp.red { height: 878px; line-height: 0; color: rgba(255, 255, 255, .92); text-shadow: none; }
 .stamp svg { display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
 #lift canvas { position: absolute; inset: 0; width: 100%; pointer-events: none; }
@@ -310,7 +313,7 @@ body.greeting #hint { display: none; }
     <div id="base"><div id="slotR" class="pslot right"></div></div>
     <div id="tailPlain"></div>
     <div id="tailOpen"></div>
-    <div id="tailHit" role="button" aria-label="Turn to the latest page" title="latest page"></div>
+    <div id="tailHit" role="button" tabindex="0" aria-label="Turn to the latest page" title="latest page"></div>
     <div id="ribR"></div>
     <div id="tailShut"></div>
     <div id="leaf"><div id="front"><div id="stampFlat" class="stamp"></div></div><div id="back"><div id="slotL" class="pslot left"></div></div></div>
@@ -327,7 +330,7 @@ body.greeting #hint { display: none; }
   <canvas id="shade" width="480" height="300"></canvas>
 </div>
 <div id="fx"></div>
-<div id="zoom" class="hit" hidden>
+<div id="zoom" class="hit" role="dialog" aria-modal="true" aria-label="A win" hidden>
   <div id="zDim"></div>
   <div id="zCard"><img id="zImg" alt="" draggable="false"></div>
   <div id="zNote">
@@ -335,7 +338,7 @@ body.greeting #hint { display: none; }
     <div id="zBar"><input id="zDate" type="date" min="2000-01-01" aria-label="Day of this win"><span id="zCount"></span><button id="zDel" type="button">tear it out</button><span id="zSure" hidden>remove this win? <button id="zYes" type="button">yes</button> <button id="zNo" type="button">no</button></span></div>
   </div>
 </div>
-<div id="write" class="hit" hidden>
+<div id="write" class="hit" role="dialog" aria-modal="true" aria-labelledby="wTitle" hidden>
   <div id="wCard">
     <div id="wTitle">What went well?</div>
     <img id="wPic" alt="" hidden>
@@ -395,9 +398,10 @@ function tween(ms, fn) {
 }
 
 // ../mine/js/book.js
-var SIZES = { small: 180, medium: 250, large: 340 };
-var restPx = () => SIZES[prefs.get("size", "medium")] || SIZES.medium;
+var SIZES = { small: 135, medium: 188, large: 255 };
+var restPx = () => SIZES[prefs.get("size", "small")] || SIZES.small;
 var REST = SIZES.medium;
+var VIEW = 0.5625; // share of the window the diary takes on a computer screen
 var FRAMES = 20;
 var book = {
   meta: null,
@@ -488,6 +492,8 @@ function flatFrames(meta, cover) {
   c.height = Math.round(h - Math.min(0, sy)); // keeps the ribbon tail below the square
   c.style.height = c.height / h * 100 + "%";
   c.getContext("2d").drawImage(cover, sx, 0, h, h, 0, -sy, h, h);
+  const foot = Math.ceil((C.closed.y + C.closed.h) * h - sy); // below this is only the ribbon tail
+  c.getContext("2d").clearRect(0, foot, c.width, c.height - foot);
   const at = (x, y) => [(x * w - sx) / h, (y * h - sy) / h];
   const x0 = C.closed.x, y0 = C.closed.y, x1 = x0 + C.closed.w * 0.84, y1 = y0 + C.closed.h * 0.96;
   C.stamp = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -537,9 +543,9 @@ async function loadArt(color) {
 function geometry() {
   const w = innerWidth, h = innerHeight, O = book.meta.open, C = book.meta.cover;
   const mid = (b) => b.x + b.w / 2;
-  let H = Math.min(h * 1.05, w * 0.94 / 0.74 / 1.5), W = 1.5 * H, oL = (w - W) / 2;
+  let H = Math.min(h * 1.05, w * 0.94 / 0.74 / 1.5) * VIEW, W = 1.5 * H, oL = (w - W) / 2;
   if (phone()) {
-    W = Math.min(w * 0.93 / O.rightPage.w, 1.5 * h / 0.84);
+    W = Math.min(w * 0.93 / O.rightPage.w, 1.5 * h / 0.84) * 0.75;
     H = W / 1.5;
     oL = w / 2 - lerp(mid(O.leftPage), mid(O.rightPage), book.pan) * W;
   }
@@ -630,13 +636,7 @@ function homography(from, to) {
   return M.map((row2, i) => row2[8] / row2[i]);
 }
 function tiltFloor(q) {
-  const g = q.g, C = book.meta.cover, L = book.meta.lift[q.i].stamp;
-  buildMat(g);
-  const off = g.oL + g.W / 2 + g.slide0 - innerWidth / 2; // keeps the mat centred under the open diary
-  const flatPts = C.stamp.map(([x, y]) => [g.oL + g.dx + g.slide0 + x * g.W - off * q.f, g.oT + y * g.H]);
-  const seen = L.map(([x, y]) => [q.left + x * q.size, q.top + y * q.size + q.arc]);
-  const h = homography(flatPts, seen);
-  $("floor").style.transform = `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,1)`;
+  buildMat(q.g);
 }
 // soft leaf shade, painted once on a small canvas so that stretching it keeps it soft
 function paintShade() {
@@ -769,6 +769,17 @@ function fresh(kind, text, size2) {
     ...size2 ? { width: size2.width, height: size2.height } : {}
   };
 }
+async function mark32(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let h = 2166136261;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619);
+  return bytes.length + "-" + (h >>> 0).toString(36);
+}
+// a picture that gets converted or resized remembers what it was, so a second restore knows it
+async function remember(w, size2, blob, origin, keep2) {
+  const changed = blob && (!keep2.includes(blob.type) || size2.png.size !== blob.size);
+  if (origin || changed) w.origin = origin || await mark32(blob);
+}
 var byDate = (a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
 function fileStorage(desktop) {
   const { fs, shell } = desktop;
@@ -803,10 +814,12 @@ function fileStorage(desktop) {
       }));
       return out.sort(byDate);
     },
-    async add({ kind, text, blob, createdAt }) {
+    async add({ kind, text, blob, createdAt, id, origin }) {
       const size2 = blob ? await toPng(blob) : null;
       const w = fresh(kind, text, size2);
       if (createdAt) w.createdAt = createdAt;
+      if (id) w.id = id;
+      await remember(w, size2, blob, origin, ["image/png"]);
       const d = new Date(w.createdAt);
       const dir = `${ROOT}/${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
       const name2 = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${w.id.slice(-6)}`;
@@ -892,10 +905,12 @@ function browserStorage() {
       });
       return rows.map(strip).sort(byDate);
     },
-    async add({ kind, text, blob, createdAt }) {
+    async add({ kind, text, blob, createdAt, id, origin }) {
       const size2 = blob ? await toPng(blob, ["image/png", "image/jpeg", "image/webp"]) : null;
       const w = fresh(kind, text, size2);
       if (createdAt) w.createdAt = createdAt;
+      if (id) w.id = id;
+      await remember(w, size2, blob, origin, ["image/png", "image/jpeg", "image/webp"]);
       if (size2) {
         w.image = w.id + ".png";
         blobs.set(w.id, size2.png);
@@ -938,10 +953,19 @@ function browserStorage() {
 }
 async function migrate(from, to) {
   const wins = await from.list();
+  const there = new Map((await to.list()).map((w) => [w.id, w]));
   for (const w of wins) {
-    await to.add({ kind: w.kind, text: w.text, blob: await from.blob(w), createdAt: w.createdAt });
-    await from.remove(w);
+    const copy = there.get(w.id);
+    if (copy) {
+      await to.update(copy, { text: w.text, createdAt: w.createdAt });
+      continue;
+    }
+    const blob = await from.blob(w);
+    if (w.image && !blob) throw new Error("a picture could not be read");
+    await to.add({ kind: w.kind, text: w.text, blob, createdAt: w.createdAt, id: w.id, origin: w.origin });
   }
+  for (const w of wins) await from.remove(w).catch(() => {
+  });
   return wins.length;
 }
 
@@ -965,6 +989,7 @@ var MONTHS = [
   "november",
   "december"
 ];
+var describe = (win) => win.text || "screenshot from " + new Date(win.createdAt).toLocaleDateString(void 0, { dateStyle: "long" });
 var pages = { wins: [], store: null, spread: 0, pending: null };
 var slots = [$("slotL"), $("slotR")];
 var holder = $("pre");
@@ -998,7 +1023,7 @@ function slot(win, index, head) {
     const tape = make("div", "tape");
     tape.style.setProperty("--tape", TAPE[index % 2]);
     const img2 = make("img");
-    img2.alt = "";
+    img2.alt = describe(win);
     img2.draggable = false;
     size(img2, win);
     const store = pages.store;
@@ -1018,12 +1043,13 @@ function slot(win, index, head) {
     }).catch(() => {
     });
     print.append(tape, img2);
+    asButton(print, "Open: " + describe(win));
     const cap = make("div", "cap");
     cap.append(date, win.text ? make("span", "note", win.text) : make("span", "add", "+ note"));
     s.append(print, cap);
   } else {
     s.classList.add("text");
-    s.append(make("div", "cap", null), make("div", "written", win.text));
+    s.append(make("div", "cap", null), asButton(make("div", "written", win.text)));
     s.firstChild.append(date);
   }
   return s;
@@ -1046,14 +1072,14 @@ function build(spread, side) {
       s.classList.add("next");
       const b = make("div", "plus");
       b.append(make("span", "cross", "+"), make("span", null, "add a win"));
-      s.append(b, make("div", "pen", "\u270E or write a note"));
+      s.append(asButton(b), asButton(make("div", "pen", "\u270E or write a note")));
     }
     el3.append(s);
   }
   const onlyExample = pages.wins.length === 1 && pages.wins[0].id === prefs.get("example", null);
   if ((!pages.wins.length || onlyExample) && spread === 0 && side === 1)
     el3.append(make("div", "firstline", onlyExample ? "that one is an example. drop a screenshot on the book and yours gets taped in here" : "drop a screenshot on the book and it gets taped in here"));
-  if (side === 1) el3.append(make("div", "aa", "Aa"));
+  if (side === 1) el3.append(asButton(make("div", "aa", "Aa"), "Settings"));
   el3.dataset.spread = spread;
   return el3;
 }
@@ -1112,6 +1138,12 @@ function setWins(wins, store, { jump = true } = {}) {
   slots.forEach((s) => s.replaceChildren());
   show(jump ? latest() : pages.spread);
 }
+var asButton = (e, label) => {
+  e.tabIndex = 0;
+  e.setAttribute("role", "button");
+  if (label) e.setAttribute("aria-label", label);
+  return e;
+};
 var slotFor = (id) => slots.map((s) => [...s.querySelectorAll(".slot[data-id]")].find((e) => e.dataset.id === id)).find(Boolean);
 function patchCaption(win) {
   for (const el3 of document.querySelectorAll(".slot[data-id]")) {
@@ -1639,33 +1671,29 @@ flatEl.addEventListener("wheel", (e) => {
     wheelIgnoreUntil = performance.now() + 160;
   }, 90);
 }, { passive: false });
-var debug = {
-  hold(dir, gy, u, v) {
-    if (!T) start(dir, gy * metrics().h, "hand");
-    if (T) {
-      T.mode = "hand";
-      T.target = { u: u * T.m.w, v: v * T.m.h };
-    }
-    return !!T;
-  },
-  release(vu = 0) {
-    if (T) release(vu * T.m.w, 0);
-  },
-  // run the physics by hand for `seconds` (the hidden preview pane throttles animation frames)
-  advance(seconds) {
-    for (let t = 0; T && t < seconds; t += 1 / 120) {
-      if (step(1 / 120)) {
-        end(T.over);
-        break;
-      }
-    }
-    if (T) render();
-    return this.state;
-  },
-  get state() {
-    return T ? { mode: T.mode, dir: T.dir, u: T.P.u / T.m.w, v: T.P.v / T.m.h, over: T.over, queue: queue.length } : null;
-  }
-};
+// keyboard: Enter or Space presses a page control; Tab walks the left page, then the right, then the ribbon
+var visibleIn = (root2, sel) => [...root2.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
+function cycle(e, list) {
+  if (!list.length) return;
+  e.preventDefault();
+  const i = list.indexOf(document.activeElement), d = e.shiftKey ? -1 : 1;
+  list[i < 0 ? d > 0 ? 0 : list.length - 1 : (i + d + list.length) % list.length].focus();
+}
+flatEl.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " " || e.repeat || ui.modal || book.state !== "open" || e.target.closest("#look")) return;
+  const t = e.target.closest('[role="button"]');
+  if (!t) return;
+  e.preventDefault();
+  if (t.id === "tailHit") return t.click();
+  flatEl.dispatchEvent(new CustomEvent("lwa-press", { detail: { target: t, keyboard: true } }));
+});
+addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || book.state !== "open" || ui.modal) return;
+  const look = $("look");
+  const roots = look.hidden ? [$("slotL"), $("slotR")] : [look];
+  const list = roots.flatMap((r) => visibleIn(r, '[tabindex="0"], button, input'));
+  cycle(e, list);
+});
 
 // ../mine/js/zoom.js
 var root = $("zoom");
@@ -1712,6 +1740,7 @@ function start2(id, draft2) {
     W = sw * s;
     H = sh * s;
     img.src = pic.src;
+    img.alt = describe(win);
     img.hidden = false;
     card.style.padding = parseFloat(getComputedStyle(src).paddingLeft) * s + "px";
     note.prepend(field);
@@ -1745,6 +1774,7 @@ function start2(id, draft2) {
   sure.hidden = true;
   del.hidden = false;
   tally();
+  Z.back = document.activeElement;
   ui.modal++;
   root.hidden = false;
   src.style.visibility = "hidden";
@@ -1784,6 +1814,7 @@ async function shut(save) {
   ui.modal--;
   await saving;
   if (when) await api.redate(z.win, when);
+  else if (z.back?.isConnected) z.back.focus({ preventScroll: true });
 }
 async function tear() {
   if (!Z || Z.closing) return;
@@ -1820,6 +1851,7 @@ day.addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keydown", (e) => {
+  if (Z && e.key === "Tab") cycle(e, visibleIn(root, "textarea, input, button"));
   if (Z && e.key === "Escape") {
     e.preventDefault();
     shut(false);
@@ -2123,7 +2155,9 @@ async function openLook() {
   panel.hidden = false;
 }
 function closeLook() {
+  const had = panel.contains(document.activeElement);
   panel.hidden = true;
+  if (had) $("slotR").querySelector(".aa")?.focus({ preventScroll: true });
 }
 function initLook(a) {
   api2 = a;
@@ -2131,7 +2165,7 @@ function initLook(a) {
   loadOwn();
   flat2.addEventListener("lwa-press", (e) => {
     const t = e.detail.target;
-    if (t instanceof Element && t.closest(".aa")) openLook();
+    if (t instanceof Element && t.closest(".aa")) openLook().then(() => e.detail.keyboard && panel.querySelector("input")?.focus());
     else closeLook();
   });
   flat2.addEventListener("contextmenu", (e) => {
@@ -2173,7 +2207,7 @@ function done() {
 }
 async function hello(a) {
   api3 = a;
-  return; // the shut diary stands alone
+  if (prefs.get("welcomed", false) || prefs.get("example", null)) return;
   name.value = prefs.get("name", "");
   const where = $("hWhere");
   where.textContent = where.textContent.replace("this computer", "this " + deviceWord());
@@ -2589,12 +2623,11 @@ async function useFiles() {
   try {
     await files.list();
     const old = app.store;
+    if (old.kind === "browser") await migrate(old, files);
     app.store = files;
-    if (old.kind === "browser") await migrate(old, files).catch(() => {
-    });
     await loadWins();
   } catch (err) {
-    say("staying in this browser's storage: " + (err.message || err));
+    say("could not move your wins to files, so they are all still here: " + (err.message || err), 0);
   }
 }
 var downloads = Promise.resolve(window.claude?.use?.("downloads")).catch(() => null);
@@ -2614,19 +2647,24 @@ async function backup(note3) {
   note3("gathering your wins\u2026");
   let missing = 0;
   try {
-    const out = { app: "little-wins-artifact", version: 1, exported: (/* @__PURE__ */ new Date()).toISOString(), wins: [] };
-    for (const w of app.wins) {
+    const head = JSON.stringify({ app: "little-wins-artifact", version: 1, exported: (/* @__PURE__ */ new Date()).toISOString() });
+    const parts = [head.slice(0, -1) + ',"wins":[\n'];
+    const total = app.wins.length;
+    for (let i = 0; i < total; i++) {
+      const w = app.wins[i];
       const b = await app.store.blob(w).catch(() => null);
       if (w.image && !b) missing++;
-      out.wins.push({ createdAt: w.createdAt, kind: w.kind, text: w.text, image: b ? await dataUrl(b) : null });
+      const row2 = { createdAt: w.createdAt, kind: w.kind, text: w.text, origin: w.origin, image: b ? await dataUrl(b) : null };
+      parts.push(new Blob([JSON.stringify(row2), i < total - 1 ? ",\n" : "\n"]));
     }
-    const data = new Blob([JSON.stringify(out)], { type: "application/json" });
+    parts.push("]}");
+    const data = new Blob(parts, { type: "application/json" });
     const filename = `little-wins-backup-${ymd(/* @__PURE__ */ new Date())}.json`;
     const dl = await Promise.race([downloads, wait(1500).then(() => null)]);
     if (dl) {
       try {
         await dl.save({ filename, data });
-        return note3(`backed up ${out.wins.length} wins` + (missing ? `, but ${missing} pictures could not be read` : ""));
+        return note3(`backed up ${total} wins` + (missing ? `, but ${missing} pictures could not be read` : ""));
       } catch (e) {
         if (e?.code === "declined") return note3("not saved");
       }
@@ -2640,6 +2678,47 @@ async function backup(note3) {
     note3("could not back up: " + (e.message || e));
   }
 }
+async function* linesOf(file) {
+  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let pieces = [];
+  for (; ; ) {
+    const { value, done: done2 } = await reader.read();
+    if (done2) break;
+    let from = 0, to;
+    while ((to = value.indexOf("\n", from)) >= 0) {
+      pieces.push(value.slice(from, to));
+      yield pieces.join("");
+      pieces = [];
+      from = to + 1;
+    }
+    pieces.push(value.slice(from));
+  }
+  yield pieces.join("");
+}
+async function* backupWins(file) {
+  const wrong = () => new Error("that is not a Little Wins backup");
+  let first = true, streamed = false, closed = false;
+  for await (const line of linesOf(file)) {
+    if (first) {
+      first = false;
+      if (line.endsWith('"wins":[')) {
+        if (JSON.parse(line + "]}").app !== "little-wins-artifact") throw wrong();
+        streamed = true;
+        continue;
+      }
+      break;
+    }
+    if (line === "]}") closed = true;
+    else if (line) yield JSON.parse(line.replace(/,$/, ""));
+  }
+  if (streamed) {
+    if (!closed) throw new Error("the backup file is cut short");
+    return;
+  }
+  const data = JSON.parse(await file.text());
+  if (data?.app !== "little-wins-artifact" || !Array.isArray(data.wins)) throw wrong();
+  yield* data.wins;
+}
 function restore(note3) {
   const input = $("pick");
   input.value = "";
@@ -2647,25 +2726,22 @@ function restore(note3) {
     const file = input.files?.[0];
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
-      if (data?.app !== "little-wins-artifact" || !Array.isArray(data.wins)) throw new Error("that is not a Little Wins backup");
-      let n = 0;
+      let n = 0, bad = 0;
       const have2 = /* @__PURE__ */ new Set();
+      const key = (when, kind, text, pic) => JSON.stringify([when, kind, text, pic]);
       for (const x of app.wins) {
         const b = await app.store.blob(x);
-        have2.add(JSON.stringify([x.createdAt, x.kind, x.text, b ? await dataUrl(b) : null]));
+        have2.add(key(x.createdAt, x.kind, x.text, b ? await mark32(b) : null));
+        if (x.origin) have2.add(key(x.createdAt, x.kind, x.text, x.origin));
       }
-      let bad = 0;
-      for (const w of data.wins) {
+      for await (const w of backupWins(file)) {
         try {
           const when = Number.isNaN(Date.parse(w.createdAt)) ? void 0 : new Date(w.createdAt).toISOString();
-          if (have2.has(JSON.stringify([when, w.kind, w.text || "", w.image || null]))) continue;
-          await app.store.add({
-            kind: w.kind === "screenshot" ? "screenshot" : "note",
-            text: String(w.text || "").slice(0, 2e3),
-            blob: w.image ? fromDataUrl(w.image) : null,
-            createdAt: when
-          });
+          const blob = w.image ? fromDataUrl(w.image) : null;
+          const pic = blob ? await mark32(blob) : null;
+          const kind = w.kind === "screenshot" ? "screenshot" : "note", text = String(w.text || "").slice(0, 2e3);
+          if (have2.has(key(when, kind, text, pic)) || w.origin && have2.has(key(when, kind, text, w.origin))) continue;
+          await app.store.add({ kind, text, blob, createdAt: when, origin: w.origin });
           n++;
         } catch {
           bad++;
@@ -2755,7 +2831,7 @@ initLook({
   // How big the shut diary is on the desktop. It keeps its middle where it was; if open, it shuts to the new size.
   sizes() {
     if (!app.overlay) return null;
-    return { all: Object.keys(SIZES), now: prefs.get("size", "medium"), set(name2) {
+    return { all: Object.keys(SIZES), now: prefs.get("size", "small"), set(name2) {
       const was = book.size, c = { x: book.rest.x + was / 2, y: book.rest.y + was / 2 };
       prefs.set("size", name2);
       book.size = restPx();
@@ -2780,8 +2856,6 @@ function icon() {
   const g = c.getContext("2d");
   g.translate(128, 128);
   g.rotate(-0.12);
-  g.fillStyle = "#b3261e";
-  g.fillRect(-34, 70, 20, 52);
   g.fillStyle = coverHex();
   g.beginPath();
   g.roundRect(-74, -104, 148, 208, [4, 22, 22, 4]);
@@ -2798,7 +2872,6 @@ function trayIcon() {
   g.beginPath();
   g.roundRect(15, 6, 36, 48, [2, 7, 7, 2]);
   g.fill();
-  g.fillRect(24, 50, 6, 12);
   g.clearRect(41, 6, 2.5, 48);
   return c.toDataURL("image/png");
 }
@@ -2888,12 +2961,6 @@ await hello({ open: openDiary, done() {
   whenIdle(() => setWins(app.wins, app.store, { jump: false }));
 } });
 settle();
-window.__lwa = { app, book, pages, writeWin, ui, turn: debug, pose(v) {
-  book.state = v >= 1 ? "open" : v > 0 ? "moving" : "shut";
-  bookEl.classList.toggle("busy", v > 0);
-  book.t = v;
-  draw();
-} };
 await loadWins();
 if (!app.wins.length && !prefs.get("example", null)) {
   try {
