@@ -398,10 +398,10 @@ function tween(ms, fn) {
 }
 
 // ../mine/js/book.js
-var SIZES = { small: 135, medium: 188, large: 255 };
+var SIZES = { small: 146, medium: 203, large: 275 };
 var restPx = () => SIZES[prefs.get("size", "small")] || SIZES.small;
 var REST = SIZES.medium;
-var VIEW = 0.5625; // share of the window the diary takes on a computer screen
+var VIEW = 0.6075; // share of the window the diary takes on a computer screen
 var FRAMES = 20;
 var book = {
   meta: null,
@@ -545,7 +545,7 @@ function geometry() {
   const mid = (b) => b.x + b.w / 2;
   let H = Math.min(h * 1.05, w * 0.94 / 0.74 / 1.5) * VIEW, W = 1.5 * H, oL = (w - W) / 2;
   if (phone()) {
-    W = Math.min(w * 0.93 / O.rightPage.w, 1.5 * h / 0.84) * 0.75;
+    W = Math.min(w * 0.93 / O.rightPage.w, 1.5 * h / 0.84) * 0.81;
     H = W / 1.5;
     oL = w / 2 - lerp(mid(O.leftPage), mid(O.rightPage), book.pan) * W;
   }
