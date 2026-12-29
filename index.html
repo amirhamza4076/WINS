@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Little Wins</title>
+<title>Wins</title>
 <meta name="claude:search" content="Little Wins Artifact is a black pocket diary that lies shut on a desk and opens when clicked. You drop or paste screenshots of good moments onto it and they are kept in the diary. It looks like a physical notebook with an elastic band and a red ribbon. Also described as a wins journal, gratitude notebook or screenshot scrapbook.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mansalva&display=swap">
@@ -17,7 +17,7 @@ body { font: 13px/1.4 var(--hand); color: #e9e2cf;
 /* the cutting mat lies in the same plane as the diary; the leaf shade falls over both */
 #floor { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
 #floor svg { position: absolute; overflow: hidden; }
-#shade { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 6; pointer-events: none; opacity: .65; }
+#shade { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 6; pointer-events: none; opacity: 1; }
 body.overlay #floor, body.overlay #shade { display: none; }
 body.overlay #desk { background: transparent; }
 #dim { position: absolute; inset: 0; background: #05070c; opacity: 0; pointer-events: none; }
@@ -290,13 +290,16 @@ body.greeting #hint { display: none; }
 
 .pen { margin-top: calc(var(--u) * 1.2); color: var(--red); cursor: pointer; }
 #ribR, #tailShut, #tailHit, #tRib, #back::before, #back::after { display: none !important; }
+#flat > #openShadow { border-radius: 7% 1% 1% 7% / 4.5% 1% 1% 4.5%; }
+#tailOpen { display: none; }
+.stamp.tan svg { filter: brightness(.3) sepia(1); }
 .pen:hover { text-decoration: underline; }
 #flat [tabindex]:focus-visible, #look :focus-visible, #zBar button:focus-visible { outline: 2px solid #9c2f28; outline-offset: 2px; }
 .slot:focus-within .add { opacity: 1; }
 .stamp, .stamp.tan, .stamp.red { height: 878px; line-height: 0; color: rgba(255, 255, 255, .92); text-shadow: none; }
 .stamp svg { display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
 #lift canvas { position: absolute; inset: 0; width: 100%; pointer-events: none; }
-.bshadow { position: absolute; pointer-events: none; border-radius: 1% 7% 7% 1% / 1% 4.5% 4.5% 1%; background: rgba(8, 30, 18, .4); box-shadow: 0 12px 30px rgba(8, 30, 18, .55); }
+.bshadow { position: absolute; pointer-events: none; border-radius: 1% 7% 7% 1% / 1% 4.5% 4.5% 1%; background: rgba(4, 20, 12, .62); box-shadow: 0 16px 42px 8px rgba(4, 20, 12, .72); }
 #flat > .bshadow { inset: auto; }
 </style>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay", "shortcuts", "menu-bar"]}</script>
@@ -309,6 +312,7 @@ body.greeting #hint { display: none; }
   <div id="book" class="hit" tabindex="0" role="button" aria-label="Open the diary"><div id="lift"></div></div>
   <div id="stamp" class="stamp"></div>
   <div id="flat">
+    <div id="openShadow" class="bshadow"></div>
     <div id="flatShadow" class="bshadow"></div>
     <div id="base"><div id="slotR" class="pslot right"></div></div>
     <div id="tailPlain"></div>
@@ -401,7 +405,7 @@ function tween(ms, fn) {
 var SIZES = { small: 146, medium: 203, large: 275 };
 var restPx = () => SIZES[prefs.get("size", "small")] || SIZES.small;
 var REST = SIZES.medium;
-var VIEW = 0.6075; // share of the window the diary takes on a computer screen
+var VIEW = 0.78; // share of the window the diary takes on a computer screen
 var FRAMES = 20;
 var book = {
   meta: null,
@@ -515,6 +519,7 @@ async function loadArt(color) {
   under.className = "bshadow";
   const place2 = (e, x, y, w, h) => Object.assign(e.style, { left: x * 100 + "%", top: y * 100 + "%", width: w * 100 + "%", height: h * 100 + "%" });
   place2(under, 0.5 - (meta.cover.cx - B.x) * across, 0.5 - (meta.cover.cy - B.y), B.w * across, B.h);
+  place2($("openShadow"), meta.open.leftPage.x + meta.open.leftPage.w + 7e-3 - B.w, B.y, B.w, B.h);
   place2($("flatShadow"), meta.open.leftPage.x + meta.open.leftPage.w - 7e-3, B.y, B.w, B.h);
   el.lift.replaceChildren(under, frames[0], el.stamp);
   el.stamp.className = el.stampFlat.className = "stamp " + color;
@@ -610,8 +615,8 @@ function buildMat(g) {
   for (let i = 1; i < cols; i++) text += num(x0 + i * u, y0 - 14, i) + num(x0 + i * u, y0 + mh + 22, i);
   for (let j = 1; j < rows; j++) text += num(x0 - 18, y0 + j * u + 4, j) + num(x0 + mw + 18, y0 + j * u + 4, j);
   $("floor").innerHTML = `<svg style="left:${-w}px;top:${-h}px" width="${3 * w}" height="${3 * h}" viewBox="${-w} ${-h} ${3 * w} ${3 * h}">
-    <defs><radialGradient id="matLight" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${Math.max(w, h) * 0.75}">
-      <stop offset="0" stop-color="#7fc493"/><stop offset="1" stop-color="#478a60"/></radialGradient></defs>
+    <defs><radialGradient id="matLight" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${Math.max(w, h) * 0.62}">
+      <stop offset="0" stop-color="#b4e2ae"/><stop offset=".35" stop-color="#94cf9b"/><stop offset=".7" stop-color="#63a877"/><stop offset="1" stop-color="#417f59"/></radialGradient></defs>
     <rect x="${-w}" y="${-h}" width="${3 * w}" height="${3 * h}" fill="url(#matLight)"/>
     <path d="${bold}" stroke="rgba(235,255,235,.24)" fill="none"/>
     <path d="${fine}" stroke="rgba(235,255,235,.45)" fill="none"/>
@@ -644,13 +649,27 @@ function paintShade() {
   let seed = 11;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   g.filter = "blur(5px)";
-  const sprigs = [[0, 20], [30, 130], [10, 290], [130, 300], [260, 310], [470, 30], [480, 160], [440, 290], [370, -5], [150, -10]];
+  const sprigs = [[0, 20], [30, 130], [10, 290], [130, 300], [260, 310], [470, 30], [480, 160], [440, 290], [370, -5], [150, -10], [45, 75], [60, 225], [435, 140], [420, 235]];
   for (const [x, y] of sprigs) for (let i = 0; i < 11; i++) {
     g.save();
     g.translate(x + (rnd() - 0.5) * 120, y + (rnd() - 0.5) * 90);
     g.rotate(rnd() * Math.PI * 2);
-    g.fillStyle = `rgba(20, 62, 40, ${0.13 + rnd() * 0.12})`;
-    const n = 14 + rnd() * 16;
+    g.fillStyle = `rgba(10, 40, 26, ${0.24 + rnd() * 0.18})`;
+    const n = 17 + rnd() * 18;
+    g.beginPath();
+    g.moveTo(-n, 0);
+    g.quadraticCurveTo(0, -n * 0.75, n, 0);
+    g.quadraticCurveTo(0, n * 0.75, -n, 0);
+    g.fill();
+    g.restore();
+  }
+  // a few lighter sprigs over the middle, where the diary lies: enough to see, light enough to read through
+  for (const [x, y] of [[292, 92], [318, 185], [178, 205], [190, 85], [252, 232]]) for (let i = 0; i < 9; i++) {
+    g.save();
+    g.translate(x + (rnd() - 0.5) * 70, y + (rnd() - 0.5) * 55);
+    g.rotate(rnd() * Math.PI * 2);
+    g.fillStyle = `rgba(10, 40, 26, ${0.13 + rnd() * 0.11})`;
+    const n = 15 + rnd() * 15;
     g.beginPath();
     g.moveTo(-n, 0);
     g.quadraticCurveTo(0, -n * 0.75, n, 0);
@@ -691,9 +710,10 @@ function draw() {
   el.leaf.style.transform = `rotateY(${-180 * q.f}deg)`;
   el.leaf.style.setProperty("--shade", (1 - Math.sin(Math.PI * q.f) * 0.3).toFixed(3));
   el.tailShut.style.opacity = 1 - clamp(q.f / 0.22);
-  $("flatShadow").style.opacity = 1 - clamp(q.f / 0.4);
+  $("flatShadow").style.opacity = 1;
   el.flat.style.setProperty("--tail", clamp((q.f - 0.5) / 0.4));
-  el.dim.style.opacity = 0.14 * q.p;
+  el.dim.style.opacity = 0;
+  $("openShadow").style.opacity = clamp((q.f - 0.8) / 0.2);
   document.body.classList.toggle("is-open", book.state === "open");
   document.body.classList.toggle("is-shut", book.state === "shut");
 }
